@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>處置股雷達－台股上市櫃處置股與注意股查詢</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- 頂部標題區 -->
+    <header class="hero">
+      <div class="hero-top">
+        <div>
+          <h1 class="hero-title">處置股雷達－上市櫃處置股公告查詢</h1>
+          <p class="hero-subtitle">
+            查詢台股上市（TWSE）、上櫃（TPEx）處置與注意公告：處置期間、原因、分盤；搭配明日焦點與月曆快速掌握每日變化。
+          </p>
+        </div>
+        <div class="meta-box" id="metaBox">
+          <div class="meta-line">
+            <span class="meta-label">下個交易日</span>
+            <strong class="meta-value highlight" id="nextTradingDay">--</strong>
+          </div>
+          <div class="meta-line">
+            <span class="meta-label">最後更新</span>
+            <span class="meta-value" id="updatedAt">載入中...</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="notice-banner">
+        <span class="banner-icon">i</span>
+        <div class="banner-text">
+          <strong>2026/8/10 起處置新制：</strong>
+          上市、上櫃一般處置縮短為 5 個營業日、約每 2 分鐘分盤撮合；再次處置（30 日內第 2 次）維持約每 20 分鐘撮合。資料每日盤後由證交所與櫃買中心自動同步。
+        </div>
+      </div>
+
+      <!-- 頁面導覽分頁 -->
+      <nav class="main-tabs" aria-label="功能分頁">
+        <button class="tab-btn active" data-tab="disposal">處置股公告查詢</button>
+        <button class="tab-btn" data-tab="notice">
+          注意股公告查詢
+          <span class="tab-badge" id="noticeTabCount">0</span>
+        </button>
+      </nav>
+    </header>
+
+    <!-- ==================== 處置股主視圖 ==================== -->
+    <main id="disposalView">
+      <!-- 明日焦點總覽 -->
+      <section class="tomorrow-section" aria-label="明日處置股焦點">
+        <div class="section-header">
+          <h2>
+            明日處置焦點
+            <span class="section-date" id="tomorrowDateLabel"></span>
+          </h2>
+          <label class="toggle-chip" title="隱藏 5 碼可轉債與 6 碼權證，僅顯示一般個股與 ETF/DR">
+            <input type="checkbox" id="stockOnlyToggle" checked />
+            <span>僅顯示個股（隱藏可轉債／權證）</span>
+          </label>
+        </div>
+
+        <div class="summary-grid">
+          <article class="summary-card card-starting">
+            <div class="summary-card-head">
+              <div>
+                <span class="summary-eyebrow">新入關</span>
+                <h3>明日開始處置</h3>
+              </div>
+              <span class="count-pill pill-gold" id="startingCount">0檔</span>
+            </div>
+            <p class="summary-desc">下個交易日起實施分盤撮合與預收款券</p>
+            <div class="chip-list" id="startingList"></div>
+          </article>
+
+          <article class="summary-card card-ongoing">
+            <div class="summary-card-head">
+              <div>
+                <span class="summary-eyebrow">處置中</span>
+                <h3>明日持續處置</h3>
+              </div>
+              <span class="count-pill pill-blue" id="ongoingCount">0檔</span>
+            </div>
+            <p class="summary-desc">下個交易日仍在處置期間內的全部標的</p>
+            <div class="chip-list" id="ongoingList"></div>
+          </article>
+
+          <article class="summary-card card-ending">
+            <div class="summary-card-head">
+              <div>
+                <span class="summary-eyebrow">即將出關</span>
+                <h3>明日處置最後一天</h3>
+              </div>
+              <span class="count-pill pill-green" id="endingCount">0檔</span>
+            </div>
+            <p class="summary-desc">明日收盤後結束處置，次一交易日恢復正常交易</p>
+            <div class="chip-list" id="endingList"></div>
+          </article>
+        </div>
+      </section>
+
+      <!-- 搜尋與篩選工具列 -->
+      <section class="toolbar" aria-label="搜尋與篩選">
+        <div class="search-wrap">
+          <span class="search-icon" aria-hidden="true">⌕</span>
+          <input
+            type="search"
+            id="searchInput"
+            placeholder="搜尋股票名稱或代碼（例如：2313、華通）"
+            autocomplete="off"
+          />
+        </div>
+
+        <div class="toolbar-controls">
+          <div class="segmented" role="group" aria-label="檢視模式">
+            <button class="seg-btn active" data-view="calendar">月曆</button>
+            <button class="seg-btn" data-view="list">清單</button>
+          </div>
+
+          <div class="segmented" id="calendarBasisGroup" role="group" aria-label="月曆顯示基準">
+            <button class="seg-btn active" data-basis="announceDate" title="依交易所盤後公布日期顯示">依公布日</button>
+            <button class="seg-btn" data-basis="startDate" title="依實際開始處置日顯示">依開始處置日</button>
+          </div>
+
+          <div class="segmented" id="marketFilterGroup" role="group" aria-label="市場篩選">
+            <button class="seg-btn active" data-market="ALL">全部市場</button>
+            <button class="seg-btn" data-market="上市">上市</button>
+            <button class="seg-btn" data-market="上櫃">上櫃</button>
+          </div>
+
+          <div class="segmented" id="intervalFilterGroup" role="group" aria-label="分盤篩選">
+            <button class="seg-btn active" data-interval="ALL">全部</button>
+            <button class="seg-btn" data-interval="2分盤">2分盤</button>
+            <button class="seg-btn" data-interval="5分盤">5分盤</button>
+            <button class="seg-btn" data-interval="20分盤">20分盤</button>
+            <button class="seg-btn" data-interval="其他">其他</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 月曆容器 -->
+      <section class="calendar-panel" id="calendarPanel">
+        <div class="calendar-header">
+          <div class="calendar-nav">
+            <button class="icon-btn" id="prevMonthBtn" aria-label="上個月">‹</button>
+            <select id="yearSelect" aria-label="選擇年份"></select>
+            <select id="monthSelect" aria-label="選擇月份"></select>
+            <button class="icon-btn" id="nextMonthBtn" aria-label="下個月">›</button>
+            <button class="ghost-btn" id="todayBtn">回到本月</button>
+          </div>
+          <div class="calendar-legend">
+            <span class="legend-item"><i class="dot dot-gold"></i>有處置公告</span>
+            <span class="legend-item"><i class="dot dot-next"></i>下個交易日</span>
+          </div>
+        </div>
+
+        <div class="weekdays">
+          <div>日</div>
+          <div>一</div>
+          <div>二</div>
+          <div>三</div>
+          <div>四</div>
+          <div>五</div>
+          <div>六</div>
+        </div>
+
+        <div class="calendar-grid" id="calendarGrid"></div>
+      </section>
+
+      <!-- 清單容器 -->
+      <section class="table-panel hidden" id="listPanel">
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>市場</th>
+                <th>代號／名稱</th>
+                <th>分盤</th>
+                <th>狀態</th>
+                <th>公布日</th>
+                <th>處置期間</th>
+                <th>處置條件</th>
+                <th>操作</th>
+              </tr>
+            </thead>
+            <tbody id="disposalTableBody"></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+
+    <!-- ==================== 注意股主視圖 ==================== -->
+    <main id="noticeView" class="hidden">
+      <section class="notice-toolbar">
+        <div class="search-wrap">
+          <span class="search-icon" aria-hidden="true">⌕</span>
+          <input
+            type="search"
+            id="noticeSearchInput"
+            placeholder="搜尋注意股名稱、代碼或原因"
+            autocomplete="off"
+          />
+        </div>
+        <div class="toolbar-controls">
+          <select id="noticeDateSelect" aria-label="選擇注意股日期"></select>
+          <div class="segmented" id="noticeMarketGroup" role="group" aria-label="注意股市場篩選">
+            <button class="seg-btn active" data-nmarket="ALL">全部市場</button>
+            <button class="seg-btn" data-nmarket="上市">上市</button>
+            <button class="seg-btn" data-nmarket="上櫃">上櫃</button>
+          </div>
+          <label class="toggle-chip">
+            <input type="checkbox" id="noticeStockOnlyToggle" checked />
+            <span>僅顯示個股</span>
+          </label>
+        </div>
+      </section>
+
+      <section class="table-panel">
+        <div class="notice-tip">
+          💡 提示：累計注意次數達 <strong>3 次以上</strong>（橘紅標示）的股票，極容易觸發連續 3 日或近 10 日達 6 次標準而進入處置股。
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>公告日</th>
+                <th>市場</th>
+                <th>代號／名稱</th>
+                <th>累計</th>
+                <th>收盤價</th>
+                <th>本益比</th>
+                <th>注意交易資訊</th>
+              </tr>
+            </thead>
+            <tbody id="noticeTableBody"></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+
+    <footer class="footer">
+      資料來源：臺灣證券交易所（TWSE）與證券櫃檯買賣中心（TPEx）公開資訊。本網站僅供研究與資訊彙整參考，實際處置期間與措施以交易所正式公告為準。
+    </footer>
+  </div>
+
+  <!-- 處置股明細 Modal -->
+  <div class="modal-backdrop hidden" id="detailModal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal-card">
+      <div class="modal-head">
+        <div>
+          <div class="modal-badges" id="modalBadges"></div>
+          <h3 class="modal-title" id="modalTitle">--</h3>
+        </div>
+        <button class="icon-btn" id="closeModalBtn" aria-label="關閉">✕</button>
+      </div>
+      <div class="modal-body" id="modalBody"></div>
+    </div>
+  </div>
+
+  <script src="data/latest.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
